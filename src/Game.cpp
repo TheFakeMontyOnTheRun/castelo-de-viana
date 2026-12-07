@@ -51,6 +51,18 @@ void evaluatePlayerAttack();
 
 void openAllDoors();
 
+/* Frees everything a vector owns: its elements and its storage. */
+static void releaseVector(struct ItemVector *vector) {
+	if (vector->items != NULL) {
+		clearVector(vector);
+		free(vector->items);
+		vector->items = NULL;
+	}
+
+	vector->capacity = 0;
+	vector->used = 0;
+}
+
 void init() {
 	player.mPosition.mX = 0;
 	player.mPosition.mY = 0;
@@ -429,6 +441,9 @@ Unfortunately, prevents looking up.*/
 				if (foe->mType == kGargoyle) {
 					openAllDoors();
 				}
+
+				/* the arrow is gone: it must not hit (or be freed by) another foe */
+				break;
 			}
 		}
 	}
@@ -580,6 +595,7 @@ Unfortunately, prevents looking up.*/
 
 		if (foe != NULL && foe->mType != kGargoyle && foe->mHealth <= 0) {
 			removeFromVector(&foes, foe);
+			free(foe);
 		}
 	}
 }
@@ -640,6 +656,12 @@ void prepareRoom(int room) {
 
 	memset(backgroundTiles, 0, sizeof(int) * 10 * 6);
 	memset(foregroundTiles, 0, sizeof(int) * 10 * 6);
+
+	/* the previous room's actors would otherwise leak on every room change */
+	releaseVector(&foes);
+	releaseVector(&items);
+	releaseVector(&doors);
+	releaseVector(&arrows);
 
 	initVector(&foes, 8);
 	initVector(&items, 4);
@@ -807,12 +829,15 @@ void prepareRoom(int room) {
 			lastPoint += since;
 			if (strlen(filename) > 0) {
 				pushVector(&tilestoLoad, filename);
+			} else {
+				free(filename);
 			}
 			since = 0;
 		}
 	}
 
 	loadTiles(&tilestoLoad);
+	releaseVector(&tilestoLoad);
 
 	clearBuffers();
 	free(listBuffer.data);
